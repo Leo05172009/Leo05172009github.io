@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SLIME SPLIT</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#111;
+    display:flex; justify-content:center; align-items:center;
+    height:100dvh; overflow:hidden;
+    touch-action:none; user-select:none;
+    -webkit-user-select:none;
+  }
+  canvas { display:block; touch-action:none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = Math.min(480, window.innerWidth);
+const H = Math.min(window.innerHeight, 800);
+canvas.width  = W;
+canvas.height = H;
+canvas.style.width  = W + 'px';
+canvas.style.height = H + 'px';
+
+const TAU = Math.PI * 2;
+const rand = (a, b) => Math.random() * (b - a) + a;
+
+const S = { START: 'start', PLAY: 'play', OVER: 'over' };
+let state = S.START;
+let slimes = [], score = 0, lives = 3, hi = 0;
+let pops = [], labels = [], flash = 0;
+
+function init() {
+  slimes = [{ x: W/2, y: H/2, r: 55, vx: 2.5, vy: 2 }];
+  score = 0; lives = 3; pops = []; labels = []; flash = 0;
+}
+
+// SUPER SIMPLE slime: circle + 2 dot eyes
+function drawSlime(s) {
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, s.r, 0, TAU);
+  ctx.fillStyle = '#00ffff';
+  ctx.fill();
+  ctx.strokeStyle = '#007799';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  if (s.r > 8) {
+    const e = Math.max(2, s.r * 0.12);
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(s.x - s.r*0.25, s.y - s.r*0.1, e, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(s.x + s.r*0.25, s.y - s.r*0.1, e, 0, TAU); ctx.fill();
+  }
+}
+
+function addPop(x, y, hit) {
+  for (let i = 0; i < 12; i++) {
+    const a = rand(0, TAU), sp = rand(2, 7);
+    pops.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, r: rand(4,9), life: 1, color: hit ? '#00ffff' : '#ff3333' });
+  }
+}
+
+function addLabel(x, y, text, color) {
+  labels.push({ x, y, vy: -2, text, color, life: 1 });
+}
+
+function update() {
+  for (const s of slimes) {
+    s.x += s.vx; s.y += s.vy;
+    if (s.x - s.r < 0)     { s.x = s.r;        s.vx =  Math.abs(s.vx); }
+    if (s.x + s.r > W)     { s.x = W - s.r;    s.vx = -Math.abs(s.vx); }
+    if (s.y - s.r < 55)    { s.y = 55 + s.r;   s.vy =  Math.abs(s.vy); }
+    if (s.y + s.r > H - 45){ s.y = H - 45 - s.r; s.vy = -Math.abs(s.vy); }
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, 0, W, H);
+
+  // faint grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  if (state === S.START) {
+    drawSlime({ x: W/2, y: H/2 + 10, r: 65 });
+    ctx.fillStyle = '#00ffff';
+    ctx.font = 'bold 52px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('SLIME SPLIT', W/2, H/2 - 105);
+    ctx.fillStyle = '#fff';
+    ctx.font = '18px Arial';
+    ctx.fillText('Tap the slime to split it!', W/2, H/2 + 95);
+    ctx.fillStyle = '#888';
+    ctx.font = '14px Arial';
+    ctx.fillText('Miss = lose a life', W/2, H/2 + 120);
+    ctx.fillStyle = '#00ffff';
+    ctx.beginPath(); ctx.roundRect(W/2 - 110, H/2 + 148, 220, 56, 12); ctx.fill();
+    ctx.fillStyle = '#003333';
+    ctx.font = 'bold 26px Arial';
+    ctx.fillText('TAP TO START', W/2, H/2 + 178);
+    if (hi > 0) {
+      ctx.fillStyle = '#ffee44'; ctx.font = '15px Arial';
+      ctx.fillText('BEST: ' + hi, W/2, H/2 + 232);
+    }
+    return;
+  }
+
+  if (state === S.OVER) {
+    ctx.globalAlpha = 0.2; slimes.forEach(drawSlime); ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#ff4444'; ctx.font = 'bold 52px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', W/2, H/2 - 70);
+    ctx.fillStyle = '#ffee44'; ctx.font = 'bold 30px Arial';
+    ctx.fillText('Score: ' + score, W/2, H/2 - 15);
+    if (score >= hi) {
+      ctx.fillStyle = '#00ffff'; ctx.font = '20px Arial';
+      ctx.fillText('NEW HIGH SCORE!', W/2, H/2 + 22);
+    } else {
+      ctx.fillStyle = '#888'; ctx.font = '16px Arial';
+      ctx.fillText('Best: ' + hi, W/2, H/2 + 22);
+    }
+    ctx.fillStyle = '#00ffff';
+    ctx.beginPath(); ctx.roundRect(W/2 - 110, H/2 + 55, 220, 56, 12); ctx.fill();
+    ctx.fillStyle = '#003333'; ctx.font = 'bold 24px Arial';
+    ctx.fillText('PLAY AGAIN', W/2, H/2 + 88);
+    return;
+  }
+
+  // playing
+  slimes.forEach(drawSlime);
+
+  pops = pops.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.life -= 0.045;
+    if (p.life <= 0 || p.r * p.life <= 0) return false;
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    return true;
+  });
+
+  labels = labels.filter(l => {
+    l.y += l.vy; l.life -= 0.03;
+    if (l.life <= 0) return false;
+    ctx.globalAlpha = l.life;
+    ctx.fillStyle = l.color; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(l.text, l.x, l.y);
+    ctx.globalAlpha = 1;
+    return true;
+  });
+
+  if (flash > 0) {
+    ctx.globalAlpha = flash * 0.3;
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1; flash -= 0.07;
+  }
+
+  // HUD
+  ctx.fillStyle = '#ffee44'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center';
+  ctx.fillText('Score: ' + score, W/2, 35);
+  ctx.font = '24px Arial'; ctx.textAlign = 'left';
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i < lives ? '#ff4488' : '#333';
+    ctx.fillText('❤', 10 + i * 32, 36);
+  }
+  ctx.textAlign = 'right'; ctx.fillStyle = '#00ffff'; ctx.font = '14px Arial';
+  ctx.fillText(slimes.length + ' slimes', W - 10, 35);
+}
+
+function onTap(px, py) {
+  if (state === S.START) { state = S.PLAY; init(); return; }
+  if (state === S.OVER)  { state = S.PLAY; init(); return; }
+
+  let hit = false;
+  for (let i = 0; i < slimes.length; i++) {
+    const s = slimes[i];
+    if (Math.hypot(px - s.x, py - s.y) < s.r) {
+      hit = true;
+      addPop(s.x, s.y, true);
+      if (s.r < 11) {
+        slimes.splice(i, 1);
+        score += 5;
+        addLabel(s.x, s.y - 20, '+5', '#00ffff');
+      } else {
+        const angle = rand(0, TAU);
+        const speed = Math.min(3.5 + (55 / s.r) * 0.8, 9);
+        const nr = s.r * 0.70;
+        const d  = s.r * 0.5;
+        slimes.splice(i, 1,
+          { x: s.x + Math.cos(angle)*d, y: s.y + Math.sin(angle)*d, r: nr, vx:  Math.cos(angle)*speed, vy:  Math.sin(angle)*speed },
+          { x: s.x - Math.cos(angle)*d, y: s.y - Math.sin(angle)*d, r: nr, vx: -Math.cos(angle)*speed, vy: -Math.sin(angle)*speed }
+        );
+        score += 10;
+        addLabel(s.x, s.y - 20, '+10', '#ffee44');
+      }
+      break;
+    }
+  }
+
+  if (!hit) {
+    lives--; flash = 1;
+    addPop(px, py, false);
+    addLabel(px, py, 'MISS!', '#ff4444');
+    if (lives <= 0) { if (score > hi) hi = score; state = S.OVER; }
+  }
+}
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = W / rect.width, sy = H / rect.height;
+  const t = e.changedTouches[0];
+  onTap((t.clientX - rect.left) * sx, (t.clientY - rect.top) * sy);
+}, { passive: false });
+
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = W / rect.width, sy = H / rect.height;
+  onTap((e.clientX - rect.left) * sx, (e.clientY - rect.top) * sy);
+});
+
+function loop() {
+  requestAnimationFrame(loop);
+  if (state === S.PLAY) update();
+  draw();
+}
+loop();
+
+</script>
+</body>
+</html>
